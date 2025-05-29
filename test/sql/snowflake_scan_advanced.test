@@ -1,0 +1,109 @@
+# name: test/sql/snowflake_scan_advanced.test
+# description: Advanced tests for Snowflake scan functionality
+# group: [snowflake]
+
+require snowflake
+
+# Set up a mock connection for testing
+statement ok
+SELECT create_snowflake_connection('scan_test', 'test', 'test_user', 'test_password');
+
+# Test basic scan functionality with mock data
+query IIII
+SELECT * FROM snowflake_scan('scan_test', 'PUBLIC', 'customers') ORDER BY customer_id LIMIT 5;
+----
+1	Customer_0	user0@example.com	true
+2	Customer_1	user1@example.com	false
+3	Customer_2	user2@example.com	true
+4	Customer_3	user3@example.com	false
+5	Customer_4	user4@example.com	true
+
+# Test scan with WHERE clause
+query III
+SELECT customer_id, name, is_active FROM snowflake_scan('scan_test', 'SELECT * FROM customers WHERE is_active = true') ORDER BY customer_id;
+----
+1	Alice Smith	true
+2	Bob Johnson	true
+4	Diana Prince	true
+5	Eve Wilson	true
+
+# Test scan with JOIN (simulated)
+query IIIII
+SELECT * FROM snowflake_scan('scan_test', 'SELECT * FROM orders') ORDER BY order_id;
+----
+101	1	2023-06-01 10:30:00	99.99	completed
+102	2	2023-06-02 14:15:00	149.50	completed
+103	1	2023-06-03 09:00:00	75.00	pending
+104	4	2023-06-04 16:45:00	200.00	completed
+105	5	2023-06-05 11:20:00	50.25	cancelled
+
+# Test scan with aggregation query
+query II
+SELECT customer_id, COUNT(*) as order_count 
+FROM snowflake_scan('scan_test', 'SELECT * FROM orders') 
+GROUP BY customer_id 
+ORDER BY customer_id;
+----
+1	2
+2	1
+4	1
+5	1
+
+# Test scan with invalid connection
+statement error
+SELECT * FROM snowflake_scan('non_existent_conn', 'SELECT * FROM customers');
+
+# Test scan with empty query
+statement error
+SELECT * FROM snowflake_scan('scan_test', '');
+
+# Test scan with NULL parameters
+statement error
+SELECT * FROM snowflake_scan(NULL, 'SELECT 1');
+
+statement error
+SELECT * FROM snowflake_scan('scan_test', NULL);
+
+# Test combining Snowflake data with local DuckDB tables
+statement ok
+CREATE TABLE local_customers (customer_id INTEGER, discount DECIMAL);
+
+statement ok
+INSERT INTO local_customers VALUES (1, 0.1), (2, 0.15), (3, 0.0), (4, 0.2), (5, 0.05);
+
+# Join Snowflake data with local data
+query III
+SELECT sf.customer_id, sf.name, lc.discount
+FROM snowflake_scan('scan_test', 'SELECT * FROM customers') sf
+JOIN local_customers lc ON sf.customer_id = lc.customer_id
+ORDER BY sf.customer_id;
+----
+1	Alice Smith	0.1
+2	Bob Johnson	0.15
+3	Charlie Brown	0.0
+4	Diana Prince	0.2
+5	Eve Wilson	0.05
+
+# Test scan with complex expressions
+query II
+SELECT 
+    name,
+    CASE 
+        WHEN is_active = true THEN 'Active'
+        ELSE 'Inactive'
+    END as status
+FROM snowflake_scan('scan_test', 'SELECT * FROM customers')
+WHERE email IS NOT NULL
+ORDER BY name;
+----
+Alice Smith	Active
+Bob Johnson	Active
+Diana Prince	Active
+Eve Wilson	Active
+
+# Clean up
+statement ok
+DROP TABLE local_customers;
+
+statement ok
+SELECT close_snowflake_connection('scan_test');

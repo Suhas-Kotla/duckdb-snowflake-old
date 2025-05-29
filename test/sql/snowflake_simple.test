@@ -1,0 +1,41 @@
+# name: test/sql/snowflake_simple.test
+# description: Simple tests for Snowflake extension
+# group: [snowflake]
+
+require snowflake
+
+# Test connection creation with mock
+statement ok
+SELECT create_snowflake_connection('mock_test', 'test', 'test', 'test');
+
+# Test listing connections
+query IIIIIII
+SELECT * FROM list_snowflake_connections() WHERE connection_name = 'mock_test';
+----
+mock_test	test	test	(empty)	(empty)	(empty)	(empty)
+
+# Test snowflake_scan with table
+query IIII
+SELECT * FROM snowflake_scan('mock_test', 'PUBLIC', 'customers') LIMIT 3;
+----
+1	Customer_0	user0@example.com	true
+2	Customer_1	user1@example.com	false
+3	Customer_2	user2@example.com	true
+
+# Test snowflake_scan with query
+query IIII
+SELECT * FROM snowflake_scan('mock_test', 'SELECT * FROM customers') LIMIT 3;
+----
+1	Customer_0	user0@example.com	true
+2	Customer_1	user1@example.com	false
+3	Customer_2	user2@example.com	true
+
+# Test closing connection
+statement ok
+SELECT close_snowflake_connection('mock_test');
+
+# Verify connection is closed
+query I
+SELECT count(*) FROM list_snowflake_connections() WHERE connection_name = 'mock_test';
+----
+0

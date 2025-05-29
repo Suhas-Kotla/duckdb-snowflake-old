@@ -1,0 +1,40 @@
+# name: test/sql/snowflake_table_reader.test
+# description: Test Snowflake table reader functionality
+# group: [snowflake]
+
+# Load the snowflake extension
+require snowflake
+
+# Test 1: Create a mock connection
+statement ok
+SELECT create_snowflake_connection('test_conn', 'test_account', 'test_user', 'test_pass');
+
+# Test 2: Scan a table using mock data
+query IIIBV
+SELECT * FROM snowflake_scan('test_conn', 'PUBLIC', 'customers') LIMIT 5;
+----
+1	John Doe	1	john@example.com
+2	Jane Smith	0	jane@example.com
+3	Bob Johnson	1	bob@example.com
+4	Alice Brown	0	alice@example.com
+5	Charlie Wilson	1	charlie@example.com
+
+# Test 3: Test column projection
+query II
+SELECT customer_id, is_active FROM snowflake_scan('test_conn', 'PUBLIC', 'customers') LIMIT 3;
+----
+1	1
+2	0
+3	1
+
+# Test 4: Test with orders table
+query IIDV
+SELECT * FROM snowflake_scan('test_conn', 'PUBLIC', 'orders') LIMIT 3;
+----
+1000	1	11.75	pending
+1001	2	13.00	pending
+1002	3	14.25	completed
+
+# Test 5: Clean up
+statement ok
+SELECT close_snowflake_connection('test_conn');

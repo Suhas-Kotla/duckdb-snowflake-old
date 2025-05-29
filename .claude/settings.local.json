@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(make:*)",
+      "Bash(chmod:*)",
+      "Bash(./build.sh)",
+      "Bash(mv:*)"
+    ],
+    "deny": []
+  }
+}

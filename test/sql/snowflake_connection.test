@@ -1,0 +1,92 @@
+# name: test/sql/snowflake_connection.test
+# description: Test Snowflake connection functionality
+# group: [snowflake]
+
+# Before running these tests, make sure the extension is loaded
+require snowflake
+
+# Test CREATE_SNOWFLAKE_CONNECTION function (will fail trying to connect to real Snowflake)
+statement error
+SELECT create_snowflake_connection('real_conn', 'real_account', 'real_user', 'real_password');
+
+# Test with mock connection (should succeed)
+statement ok  
+SELECT create_snowflake_connection('test', 'test', 'test', 'test');
+
+# Test connection with all parameters
+statement ok
+SELECT create_snowflake_connection('test_full', 
+    'test', 
+    'test_user', 
+    'test_password',
+    'test_warehouse',
+    'test_database', 
+    'test_schema',
+    'test_role');
+
+# Test LIST_SNOWFLAKE_CONNECTIONS function
+query I
+SELECT count(*) FROM list_snowflake_connections() WHERE connection_name IN ('test', 'test_full');
+----
+2
+
+# Test invalid connection parameters (should fail)
+statement error
+SELECT create_snowflake_connection('', 'account', 'user', 'pass');
+
+statement error
+SELECT create_snowflake_connection('test_conn3', '', 'user', 'pass');
+
+statement error
+SELECT create_snowflake_connection('test_conn3', 'account', '', 'pass');
+
+# Test CLOSE_SNOWFLAKE_CONNECTION function
+statement ok
+SELECT close_snowflake_connection('test');
+
+# Verify connection was closed
+query I
+SELECT count(*) FROM list_snowflake_connections() WHERE connection_name = 'test';
+----
+0
+
+# Test closing non-existent connection (should not error)
+statement ok
+SELECT close_snowflake_connection('non_existent_conn');
+
+# Test duplicate connection names (should work since we create new pool entry)
+statement ok
+SELECT create_snowflake_connection('duplicate_test', 'test', 'user1', 'pass1');
+
+statement ok
+SELECT create_snowflake_connection('duplicate_test2', 'test', 'user2', 'pass2');
+
+# Clean up
+statement ok
+SELECT close_snowflake_connection('duplicate_test');
+
+statement ok
+SELECT close_snowflake_connection('duplicate_test2');
+
+statement ok
+SELECT close_snowflake_connection('test_full');
+
+# Test connection with special characters in parameters
+statement ok
+SELECT create_snowflake_connection('special_test', 
+    'test', 
+    'user@domain.com', 
+    'p@$$w0rd!',
+    'COMPUTE_WH',
+    'MY_DB', 
+    'PUBLIC',
+    'ACCOUNTADMIN');
+
+statement ok
+SELECT close_snowflake_connection('special_test');
+
+# Test listing connections when empty
+query I
+SELECT count(*) FROM list_snowflake_connections();
+----
+0

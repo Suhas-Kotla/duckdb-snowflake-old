@@ -1,0 +1,36 @@
+# name: test/sql/snowflake.test
+# description: Test snowflake extension
+# group: [snowflake]
+
+# Load the extension
+require snowflake
+
+# Test hello_world function
+query I
+SELECT hello_world();
+----
+Hello, DuckDB Extension!
+
+# Test greet function with a name
+query I
+SELECT greet('Alice');
+----
+Hello, Alice!
+
+# Test greet function with another name
+query I
+SELECT greet('Bob');
+----
+Hello, Bob!
+
+# Test greet function with empty string
+query I
+SELECT greet('');
+----
+Hello, !
+
+# Test greet function with NULL
+query I
+SELECT greet(NULL);
+----
+NULL
