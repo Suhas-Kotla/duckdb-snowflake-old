@@ -1,0 +1,46 @@
+cmake_minimum_required(VERSION 3.5)
+project(snowflake_duckdb_extension)
+
+# Find DuckDB
+set(DUCKDB_ROOT "/home/praveen/code/duckdb" CACHE PATH "Path to DuckDB source")
+
+# Include paths
+include_directories(
+    ${DUCKDB_ROOT}/src/include
+    ${DUCKDB_ROOT}/third_party/re2
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/include
+)
+
+# Source files
+set(EXTENSION_SOURCES
+    src/hello_extension.cpp
+    src/hello_functions.cpp
+    src/snowflake_mock.cpp
+)
+
+# Create shared library
+add_library(snowflake_extension SHARED ${EXTENSION_SOURCES})
+
+# Set properties
+set_target_properties(snowflake_extension PROPERTIES
+    PREFIX ""
+    SUFFIX ".duckdb_extension"
+)
+
+# Link with DuckDB
+find_library(DUCKDB_LIB duckdb PATHS ${DUCKDB_ROOT}/build/release/src)
+if(NOT DUCKDB_LIB)
+    message(FATAL_ERROR "DuckDB library not found. Build DuckDB first.")
+endif()
+
+target_link_libraries(snowflake_extension ${DUCKDB_LIB})
+
+# C++11 support
+set_property(TARGET snowflake_extension PROPERTY CXX_STANDARD 11)
+set_property(TARGET snowflake_extension PROPERTY CXX_STANDARD_REQUIRED ON)
+
+# Installation
+install(TARGETS snowflake_extension
+    LIBRARY DESTINATION lib
+    ARCHIVE DESTINATION lib
+)
